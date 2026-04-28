@@ -94,6 +94,244 @@ export function PressableScale({ children, onPress, disabled, style }: Pressable
   );
 }
 
+// Pulse animation - great for attention-grabbing elements
+interface PulseProps {
+  children: React.ReactNode;
+  duration?: number;
+  style?: StyleProp<ViewStyle>;
+}
+
+export function Pulse({ children, duration = 2000, style }: PulseProps) {
+  const opacity = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.6,
+          duration: duration / 2,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: duration / 2,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    animation.start();
+
+    return () => animation.stop();
+  }, [duration, opacity]);
+
+  return (
+    <Animated.View style={[style, { opacity }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+// Bounce animation - for notifications or alerts
+interface BounceProps {
+  children: React.ReactNode;
+  delay?: number;
+  style?: StyleProp<ViewStyle>;
+}
+
+export function Bounce({ children, delay = 0, style }: BounceProps) {
+  const translateY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const bounceAnimation = Animated.sequence([
+      Animated.delay(delay),
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(translateY, {
+            toValue: -12,
+            duration: 400,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(translateY, {
+            toValue: 0,
+            duration: 400,
+            easing: Easing.in(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ])
+      ),
+    ]);
+
+    bounceAnimation.start();
+
+    return () => bounceAnimation.stop();
+  }, [delay, translateY]);
+
+  return (
+    <Animated.View style={[style, { transform: [{ translateY }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+// Slide in animation - for cards or modal content
+interface SlideInProps {
+  children: React.ReactNode;
+  delay?: number;
+  duration?: number;
+  from?: 'left' | 'right' | 'top' | 'bottom';
+  style?: StyleProp<ViewStyle>;
+}
+
+export function SlideIn({ 
+  children, 
+  delay = 0, 
+  duration = 400,
+  from = 'bottom',
+  style 
+}: SlideInProps) {
+  const anim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: 1,
+      duration,
+      delay,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [anim, delay, duration]);
+
+  const getTransform = () => {
+    const distance = 40;
+    switch (from) {
+      case 'left':
+        return {
+          transform: [
+            {
+              translateX: anim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-distance, 0],
+              }),
+            },
+          ],
+          opacity: anim,
+        };
+      case 'right':
+        return {
+          transform: [
+            {
+              translateX: anim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [distance, 0],
+              }),
+            },
+          ],
+          opacity: anim,
+        };
+      case 'top':
+        return {
+          transform: [
+            {
+              translateY: anim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-distance, 0],
+              }),
+            },
+          ],
+          opacity: anim,
+        };
+      case 'bottom':
+      default:
+        return {
+          transform: [
+            {
+              translateY: anim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [distance, 0],
+              }),
+            },
+          ],
+          opacity: anim,
+        };
+    }
+  };
+
+  return (
+    <Animated.View style={[style, getTransform()]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+// Rotate animation - for loading indicators or spinning elements
+interface RotateProps {
+  children: React.ReactNode;
+  duration?: number;
+  style?: StyleProp<ViewStyle>;
+}
+
+export function Rotate({ children, duration = 1200, style }: RotateProps) {
+  const rotation = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.timing(rotation, {
+        toValue: 1,
+        duration,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+
+    animation.start();
+
+    return () => animation.stop();
+  }, [duration, rotation]);
+
+  const rotate = rotation.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  return (
+    <Animated.View style={[style, { transform: [{ rotate }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+// Fade in animation
+interface FadeInProps {
+  children: React.ReactNode;
+  delay?: number;
+  duration?: number;
+  style?: StyleProp<ViewStyle>;
+}
+
+export function FadeIn({ children, delay = 0, duration = 300, style }: FadeInProps) {
+  const opacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration,
+      delay,
+      easing: Easing.inOut(Easing.ease),
+      useNativeDriver: true,
+    }).start();
+  }, [opacity, delay, duration]);
+
+  return (
+    <Animated.View style={[style, { opacity }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
 export function FloatingOrbs() {
   const driftA = useRef(new Animated.Value(0)).current;
   const driftB = useRef(new Animated.Value(0)).current;

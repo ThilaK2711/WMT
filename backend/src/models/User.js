@@ -18,6 +18,15 @@ const userSchema = new mongoose.Schema(
         'Please add a valid email',
       ],
     },
+    username: {
+      type: String,
+      unique: true,
+      sparse: true,
+      lowercase: true,
+      trim: true,
+      minlength: 3,
+      default: undefined,
+    },
     phone: {
       type: String,
       default: '',

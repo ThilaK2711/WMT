@@ -1,13 +1,14 @@
 const User = require('../models/User');
 const Otp = require('../models/Otp');
 const { hashPassword, comparePassword } = require('../utils/hashPassword');
-const { generateToken } = require('../utils/generateToken');
+const { generateToken, verifyToken } = require('../utils/generateToken');
 const { sendOtpEmail } = require('./email.service');
 
 const normalizeMobile = (value = '') => String(value).replace(/\D/g, '');
 
-const createAuthResponse = (accessToken) => {
-  const refreshToken = generateToken({ type: 'refresh', token: accessToken });
+const createAuthResponse = ({ userId, role }) => {
+  const accessToken = generateToken({ userId, role });
+  const refreshToken = generateToken({ type: 'refresh', userId, role });
 
   return {
     accessToken,
@@ -21,6 +22,7 @@ const register = async (payload) => {
   const {
     name,
     fullName,
+    username,
     email,
     password,
     phone,
@@ -54,9 +56,19 @@ const register = async (payload) => {
 
   await verifyOtp({ mobileNumber: resolvedMobile, code: otp, consume: true });
 
-  const existingUser = await User.findOne({ email: String(email).toLowerCase() });
+  const normalizedEmail = String(email).toLowerCase();
+  const normalizedUsername = username ? String(username).toLowerCase().trim() : '';
+
+  const existingUser = await User.findOne({ email: normalizedEmail });
   if (existingUser) {
     throw new Error('Email already registered');
+  }
+
+  if (normalizedUsername) {
+    const existingUsername = await User.findOne({ username: normalizedUsername });
+    if (existingUsername) {
+      throw new Error('Username already registered');
+    }
   }
 
   const existingPhone = await User.findOne({ phone: resolvedMobile });
@@ -66,16 +78,15 @@ const register = async (payload) => {
 
   const user = await User.create({
     name: resolvedName,
-    email,
+    email: normalizedEmail,
+    username: normalizedUsername || undefined,
     phone: resolvedMobile,
     nic,
     password: hashPassword(password),
   });
 
-  const accessToken = generateToken({ userId: user._id.toString(), role: user.role });
-
   return {
-    ...createAuthResponse(accessToken),
+    ...createAuthResponse({ userId: user._id.toString(), role: user.role }),
     user,
   };
 };
@@ -95,13 +106,11 @@ const login = async (identifier, password) => {
     throw new Error('Invalid email or password');
   }
 
-  const accessToken = generateToken({ userId: user._id.toString(), role: user.role });
-
   const userData = user.toObject();
   delete userData.password;
 
   return {
-    ...createAuthResponse(accessToken),
+    ...createAuthResponse({ userId: user._id.toString(), role: user.role }),
     user: userData,
   };
 };
@@ -275,10 +284,78 @@ const resetPassword = async (payload) => {
   };
 };
 
+const getMe = async (userId) => {
+  const user = await User.findById(userId).select('-password');
+  if (!user) {
+    const error = new Error('User not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return {
+    sub: user._id.toString(),
+    username: user.username || user.email,
+    email: user.email,
+    userType: user.role || 'citizen',
+    fullName: user.name || '',
+    residenceDistrictName: '',
+  };
+};
+
+const checkAvailability = async (field, value) => {
+  const rawValue = String(value || '').trim();
+  if (!rawValue) {
+    throw new Error('value is required');
+  }
+
+  let exists = false;
+  if (field === 'email') {
+    exists = Boolean(await User.exists({ email: rawValue.toLowerCase() }));
+  } else if (field === 'mobile') {
+    exists = Boolean(await User.exists({ phone: normalizeMobile(rawValue) }));
+  } else if (field === 'username') {
+    exists = Boolean(await User.exists({ username: rawValue.toLowerCase() }));
+  } else {
+    throw new Error('Unsupported field');
+  }
+
+  return { available: !exists };
+};
+
+const refreshAccessToken = async (refreshToken) => {
+  if (!refreshToken) {
+    const error = new Error('refreshToken is required');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const decoded = verifyToken(refreshToken);
+  if (decoded.type !== 'refresh' || !decoded.userId) {
+    const error = new Error('Invalid refresh token');
+    error.statusCode = 401;
+    throw error;
+  }
+
+  const user = await User.findById(decoded.userId).select('role');
+  if (!user) {
+    const error = new Error('User not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return createAuthResponse({ userId: user._id.toString(), role: user.role });
+};
+
+const logout = async () => ({ success: true });
+
 module.exports = {
   register,
   login,
   requestOtp,
   verifyOtp,
   resetPassword,
+  getMe,
+  checkAvailability,
+  refreshAccessToken,
+  logout,
 };

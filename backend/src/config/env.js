@@ -11,7 +11,7 @@ const env = {
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '1d',
   
   // Email configuration
-  EMAIL_SERVICE: process.env.EMAIL_SERVICE || 'gmail', // 'gmail' or 'smtp'
+  EMAIL_SERVICE: process.env.EMAIL_SERVICE || '', // 'gmail' or 'smtp'
   EMAIL_HOST: process.env.EMAIL_HOST || '', // For SMTP
   EMAIL_PORT: Number(process.env.EMAIL_PORT || 587),
   EMAIL_SECURE: process.env.EMAIL_SECURE || 'false', // 'true' for 465, 'false' for other ports

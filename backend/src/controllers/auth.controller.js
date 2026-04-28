@@ -68,10 +68,52 @@ const resetPassword = async (req, res, next) => {
   }
 };
 
+const me = async (req, res, next) => {
+  try {
+    const profile = await authService.getMe(req.user._id);
+    return successResponse(res, profile, 'Profile fetched');
+  } catch (error) {
+    return next(normalizeAuthError(error));
+  }
+};
+
+const check = async (req, res, next) => {
+  try {
+    const { field, value } = req.query || {};
+    const result = await authService.checkAvailability(field, value);
+    return successResponse(res, result, 'Availability checked');
+  } catch (error) {
+    return next(normalizeAuthError(error));
+  }
+};
+
+const refresh = async (req, res, next) => {
+  try {
+    const { refreshToken } = req.body || {};
+    const result = await authService.refreshAccessToken(refreshToken);
+    return successResponse(res, result, 'Token refreshed');
+  } catch (error) {
+    return next(normalizeAuthError(error));
+  }
+};
+
+const logout = async (req, res, next) => {
+  try {
+    const result = await authService.logout();
+    return successResponse(res, result, 'Logout successful');
+  } catch (error) {
+    return next(normalizeAuthError(error));
+  }
+};
+
 module.exports = {
   register,
   login,
   requestOtp,
   verifyOtp,
   resetPassword,
+  me,
+  check,
+  refresh,
+  logout,
 };
